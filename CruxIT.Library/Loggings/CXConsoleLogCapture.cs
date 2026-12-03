@@ -28,7 +28,6 @@ public sealed class CXConsoleLogCapture : IDisposable
         _logWriters["FAIL"] = TextWriter.Synchronized(new StreamWriter(streamFail) { AutoFlush = true });
         _logWriters["INFO"] = TextWriter.Synchronized(new StreamWriter(streamInfo) { AutoFlush = true });
         _logWriters["WARN"] = TextWriter.Synchronized(new StreamWriter(streamWarn) { AutoFlush = true });
-        _logWriters["Other"] = TextWriter.Synchronized(new StreamWriter(streamWarn) { AutoFlush = true });
 
         _originalOutput = Console.Out;
         _originalError = Console.Error;

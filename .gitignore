@@ -362,8 +362,4 @@ FodyWeavers.xsd
 
 
 # Local verification API and tests
-/CruxIT.Local.sln
-/CruxIT.Verification.Api/
-/Tests/CruxIT.Verification.Api.UnitTests/
-/Tests/CruxIT.Verification.Api.IntegrationTests/
-/Tests/CruxIT.Verification.Api.EndToEndTests/
+/Local
