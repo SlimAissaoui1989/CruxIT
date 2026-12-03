@@ -13,7 +13,7 @@ public sealed class UnitOfWorkTests
     {
         await using var database = await TestDatabase.CreateAsync();
         await using var context = database.CreateContext();
-        var unitOfWork = new UnitOfWork<TestData.TestDbContext>(context);
+        var unitOfWork = new UnitOfWork(context, database.Mapper);
         context.Records.Add(new TestRecord { Name = "Saved" });
         var eventCount = 0;
         unitOfWork.SavedChangesAsync += async (_, _) =>
@@ -34,7 +34,7 @@ public sealed class UnitOfWorkTests
     {
         await using var database = await TestDatabase.CreateAsync();
         await using var context = database.CreateContext();
-        var unitOfWork = new UnitOfWork<TestData.TestDbContext>(context);
+        var unitOfWork = new UnitOfWork(context, database.Mapper);
         unitOfWork.SavedChangesAsync += (_, _) => Task.FromException(new InvalidOperationException("Handler failed."));
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => unitOfWork.SaveChangesAsync());
@@ -47,7 +47,7 @@ public sealed class UnitOfWorkTests
     {
         await using var database = await TestDatabase.CreateAsync();
         await using var context = database.CreateContext();
-        var unitOfWork = new UnitOfWork<TestData.TestDbContext>(context);
+        var unitOfWork = new UnitOfWork(context, database.Mapper);
 
         await using (var transaction = await unitOfWork.BeginTransactionAsync())
         {
@@ -63,7 +63,7 @@ public sealed class UnitOfWorkTests
     {
         await using var database = await TestDatabase.CreateAsync();
         await using var context = database.CreateContext();
-        var unitOfWork = new UnitOfWork<TestData.TestDbContext>(context);
+        var unitOfWork = new UnitOfWork(context, database.Mapper);
 
         await using var transaction = await unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
 
@@ -77,7 +77,7 @@ public sealed class UnitOfWorkTests
     {
         await using var database = await TestDatabase.CreateAsync();
         await using var context = database.CreateContext();
-        var unitOfWork = new UnitOfWork<TestData.TestDbContext>(context);
+        var unitOfWork = new UnitOfWork(context, database.Mapper);
 
         Assert.Same(context.Records, unitOfWork.Set<TestRecord>());
     }
@@ -87,7 +87,7 @@ public sealed class UnitOfWorkTests
     {
         await using var database = await TestDatabase.CreateAsync();
         var context = database.CreateContext();
-        var unitOfWork = new UnitOfWork<TestData.TestDbContext>(context);
+        var unitOfWork = new UnitOfWork(context, database.Mapper);
 
         await unitOfWork.DisposeAsync();
         await unitOfWork.DisposeAsync();
@@ -100,7 +100,7 @@ public sealed class UnitOfWorkTests
     {
         await using var database = await TestDatabase.CreateAsync();
         var context = database.CreateContext();
-        var unitOfWork = new UnitOfWork<TestData.TestDbContext>(context);
+        var unitOfWork = new UnitOfWork(context, database.Mapper);
 
         unitOfWork.Dispose();
         unitOfWork.Dispose();

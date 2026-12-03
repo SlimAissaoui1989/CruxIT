@@ -41,66 +41,92 @@ namespace CruxIT.Library.API.Middlewares
             }
             catch (Exception ex)
             {
-                if (_env.IsDevelopment() && ex is not CxException)
+                if (context.Response.HasStarted || (_env.IsDevelopment() && ex is not CxException))
+                {
+                    var statusCode = context.Response.HasStarted
+                        ? context.Response.StatusCode
+                        : StatusCodes.Status500InternalServerError;
+                    await LogExceptionAsync(context, ex, statusCode);
                     throw;
+                }
 
                 await HandleExceptionAsync(context, ex);
             }
         }
 
-        private async Task HandleExceptionAsync(HttpContext context, Exception? ex)
+        private async Task HandleExceptionAsync(HttpContext context, Exception ex)
         {
-            // Check if exception is a custom CxException
             if (ex is CxException cxEx)
             {
                 context.Response.StatusCode = (int?)cxEx.StatusCode ?? (int)HttpStatusCode.BadRequest;
                 context.Response.ContentType = "application/json";
+                await LogExceptionAsync(context, ex, context.Response.StatusCode);
+
                 if (!string.IsNullOrEmpty(cxEx.Message)
                     && !string.IsNullOrEmpty(cxEx.MessageResourceKey))
                 {
                     CxExceptionResponse response = new MapperConfiguration(cfg => cfg.AddProfile<CxExceptionProfile>(), NullLoggerFactory.Instance).CreateMapper().Map<CxExceptionResponse>(cxEx);
                     await context.Response.WriteAsJsonAsync(response);
                 }
+
                 return;
             }
-            else
+
+            context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
+            context.Response.ContentType = "text/plain";
+            await LogExceptionAsync(context, ex, context.Response.StatusCode);
+            await context.Response.WriteAsync("An error occurred on the server");
+        }
+
+        private async Task LogExceptionAsync(HttpContext context, Exception exception, int statusCode)
+        {
+            var requestInfo = RequestLogging.FormatRequestInfo(context, statusCode);
+            var requestBody = await ReadRequestBodyAsync(context.Request);
+            var logger = new CxLogger(exception.TargetSite?.DeclaringType?.Name ?? nameof(ExceptionLogging));
+
+            try
             {
-                context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
-                context.Response.ContentType = "text/plain";  // Set content type to plain text
-                await context.Response.WriteAsync("An error occurred on the server");  // Write the plain text
+                logger.LogError(exception,
+                    "{RequestInfo}" +
+                    "{NewLine}" +
+                    "_______________________________________________________________________________" +
+                    "{NewLine}" +
+                    "{NewLine}" +
+                    "Request Body: {RequestBody}" +
+                    "{NewLine}" +
+                    "_______________________________________________________________________________",
+                    requestInfo, Environment.NewLine, Environment.NewLine, Environment.NewLine, requestBody, Environment.NewLine);
             }
-
-
-            // Log exception details
-            var className = ex?.TargetSite?.DeclaringType?.Name ?? "Unknown";
-            var logger = new CxLogger(className);
-
-            var responseBuilder = new StringBuilder();
-            string requestBody = string.Empty;
-
-            // Log request body if it's available
-            if (context.Request.Body.CanRead)
+            catch (Exception logException) when (logException is IOException or UnauthorizedAccessException)
             {
-                using (var stream = new MemoryStream())
-                {
-                    // make sure that body is read from the beginning
-                    context.Request.Body.Seek(0, SeekOrigin.Begin);
-                    await context.Request.Body.CopyToAsync(stream);
-                    requestBody = Encoding.UTF8.GetString(stream.ToArray());
-
-                    // Reset the request body for the next middleware
-                    context.Request.Body.Seek(0, SeekOrigin.Begin);
-                }
+                _logger.LogError(logException, "Could not write exception details to the CxLogger file.");
             }
+        }
 
-            // Log request method and path
-            logger.LogCritical($"{context.Request.Method} {context.Request.Path} \n\r \n\r {requestBody}");
+        private static async Task<string> ReadRequestBodyAsync(HttpRequest request)
+        {
+            var body = request.Body;
+            if (!body.CanRead || !body.CanSeek)
+                return "[unavailable]";
 
-            // Log the exception details
-            while (ex != null)
+            var originalPosition = body.Position;
+            try
             {
-                logger.LogError(ex.Message);
-                ex = ex.InnerException;
+                body.Position = 0;
+                using var reader = new StreamReader(body, Encoding.UTF8, leaveOpen: true);
+                return await reader.ReadToEndAsync(request.HttpContext.RequestAborted);
+            }
+            catch (IOException)
+            {
+                return "[unavailable]";
+            }
+            catch (OperationCanceledException) when (request.HttpContext.RequestAborted.IsCancellationRequested)
+            {
+                return "[unavailable]";
+            }
+            finally
+            {
+                body.Position = originalPosition;
             }
         }
     }

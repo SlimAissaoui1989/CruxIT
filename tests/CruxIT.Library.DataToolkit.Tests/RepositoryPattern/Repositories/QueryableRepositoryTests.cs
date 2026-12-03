@@ -13,6 +13,63 @@ namespace CruxIT.Library.DataToolkit.Tests.RepositoryPattern.Repositories;
 public sealed class QueryableRepositoryTests
 {
     [Fact]
+    public async Task SingleAndLastAsync_ReturnEntitiesAndProjections()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        context.Records.AddRange(new TestRecord { Name = "Ada" }, new TestRecord { Name = "Grace" });
+        await context.SaveChangesAsync();
+
+        var mapper = new MapperConfiguration(
+            cfg => cfg.CreateMap<TestRecord, TestRecordSummary>(), NullLoggerFactory.Instance).CreateMapper();
+        IQueryableRepository<TestRecord, int> repository =
+            new QueryableRepository<TestRecord, int>(new UnitOfWork(context, mapper), mapper);
+        var ordered = repository.OrderBy(record => record.Id);
+
+        Assert.Equal("Ada", (await repository.GetSingleAsync(record => record.Name == "Ada")).Name);
+        Assert.Equal("Ada", (await repository.GetSingleAsync<TestRecordSummary>(record => record.Name == "Ada")).Name);
+        Assert.Null(await repository.GetSingleOrDefaultAsync(record => record.Name == "Missing"));
+        Assert.Null(await repository.GetSingleOrDefaultAsync<TestRecordSummary>(record => record.Name == "Missing"));
+        Assert.Equal(CxHttpStatusCode.NotFound,
+            (await Assert.ThrowsAsync<CxException>(() => repository.GetSingleAsync(record => record.Name == "Missing"))).StatusCode);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => repository.GetSingleOrDefaultAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => repository.GetSingleOrDefaultAsync<TestRecordSummary>());
+
+        Assert.Equal("Grace", (await ordered.GetLastAsync()).Name);
+        Assert.Equal("Grace", (await ordered.GetLastAsync<TestRecordSummary>(null)).Name);
+        Assert.Null(await ordered.GetLastOrDefaultAsync(record => record.Name == "Missing"));
+        Assert.Null(await ordered.GetLastOrDefaultAsync<TestRecordSummary>(record => record.Name == "Missing"));
+        Assert.Equal(CxHttpStatusCode.NotFound,
+            (await Assert.ThrowsAsync<CxException>(() => ordered.GetLastAsync(record => record.Name == "Missing"))).StatusCode);
+    }
+
+    [Fact]
+    public async Task IsAllLongCountAndAverageAsync_RespectPredicatesAndSoftDeleteFilter()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        context.Records.AddRange(
+            new TestRecord { Name = "Ada", FloatAmount = 2, DoubleAmount = 2, Amount = 2, NullableFloatAmount = 2, NullableDoubleAmount = 2, NullableAmount = 2 },
+            new TestRecord { Name = "Grace", FloatAmount = 4, DoubleAmount = 4, Amount = 4 },
+            new TestRecord { Name = "Deleted", IsDeleted = true });
+        await context.SaveChangesAsync();
+
+        IQueryableRepository<TestRecord, int> repository = database.CreateQueryableRepository(context);
+
+        Assert.True(await repository.IsAllAsync<TestRecord>(record => record.Amount > 0));
+        Assert.False(await repository.IsAllAsync<TestRecord>(record => record.Amount > 2));
+        Assert.Equal(2L, await repository.LongCountAsync());
+        Assert.Equal(1L, await repository.LongCountAsync(record => record.Name == "Ada"));
+        Assert.Equal(3f, await repository.AverageAsync(record => record.FloatAmount));
+        Assert.Equal(3d, await repository.AverageAsync(record => record.DoubleAmount));
+        Assert.Equal(3m, await repository.AverageAsync(record => record.Amount));
+        Assert.Equal(2f, await repository.AverageAsync(record => record.NullableFloatAmount));
+        Assert.Equal(2d, await repository.AverageAsync(record => record.NullableDoubleAmount));
+        Assert.Equal(2m, await repository.AverageAsync(record => record.NullableAmount));
+        Assert.Equal(4m, await repository.AverageAsync(record => record.Amount, record => record.Name == "Grace"));
+    }
+
+    [Fact]
     public async Task GetAllAsync_AppliesPredicateAndSoftDeleteFilter()
     {
         await using var database = await TestDatabase.CreateAsync();
@@ -72,7 +129,7 @@ public sealed class QueryableRepositoryTests
     }
 
     [Fact]
-    public async Task ProjectionMethods_ProjectToDtoAndRequireMapper()
+    public async Task ProjectionMethods_ProjectToDto()
     {
         await using var database = await TestDatabase.CreateAsync();
         await using var context = database.CreateContext();
@@ -81,16 +138,12 @@ public sealed class QueryableRepositoryTests
             new TestRecord { Name = "Grace", Amount = 20m });
         await context.SaveChangesAsync();
 
-        var withoutMapper = database.CreateQueryableRepository(context);
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => withoutMapper.GetAllAsync<TestRecordSummary>());
-
         var configuration = new MapperConfiguration(
             cfg => cfg.CreateMap<TestRecord, TestRecordSummary>(),
             NullLoggerFactory.Instance);
         var mapper = configuration.CreateMapper();
-        var unitOfWork = new UnitOfWork<TestDbContext>(context, mapper);
-        var repository = new QueryableRepository<UnitOfWork<TestDbContext>, int, TestRecord>(unitOfWork);
+        var unitOfWork = new UnitOfWork(context, mapper);
+        var repository = new QueryableRepository<TestRecord, int>(unitOfWork, mapper);
 
         var projected = await repository.GetAllAsync<TestRecordSummary>(record => record.Name == "Ada");
         var first = await repository.GetByIdAsync<TestRecordSummary>(

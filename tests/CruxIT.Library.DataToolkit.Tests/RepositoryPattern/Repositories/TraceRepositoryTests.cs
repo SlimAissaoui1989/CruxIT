@@ -15,12 +15,12 @@ public sealed class TraceRepositoryTests
     {
         await using var database = await TestDatabase.CreateAsync();
         await using var context = database.CreateContext();
-        var unitOfWork = new UnitOfWork<TestData.TestDbContext>(context)
+        var unitOfWork = new UnitOfWork(context, database.Mapper)
         {
             CurrentUserId = Guid.NewGuid(),
             CurrentUserName = "Ada"
         };
-        var repository = new Repository<UnitOfWork<TestData.TestDbContext>, int, TestRecord>(unitOfWork);
+        var repository = new Repository<TestRecord, int>(unitOfWork, database.Mapper);
 
         await repository.AddAsync(new TestRecord { Name = "Traced entity" });
         await unitOfWork.SaveChangesAsync();
@@ -43,7 +43,7 @@ public sealed class TraceRepositoryTests
         var unrelated = CreateTrace("OtherRecord", "42", new DateTime(2025, 1, 1));
         context.Traces.AddRange(second, unrelated, first);
         await context.SaveChangesAsync();
-        var unitOfWork = new UnitOfWork<TestData.TestDbContext>(context);
+        var unitOfWork = new UnitOfWork(context, database.Mapper);
 
         var traceRepository = Assert.IsType<TraceRepository>(unitOfWork.Trace);
         var traces = await traceRepository.GetEntityTraceAsync("TestRecord", "42");

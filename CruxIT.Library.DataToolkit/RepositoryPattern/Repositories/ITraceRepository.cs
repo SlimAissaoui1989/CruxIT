@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 
 namespace CruxIT.Library.DataToolkit.RepositoryPattern.Repositories
 {
-    public interface ITraceRepository : IRepository<IUnitOfWork, long, Trace>
+    public interface ITraceRepository : IRepository<Trace, long>
     {
         void Add<TEntity, TKey>(TEntity entity, ActionTypes actionType, CancellationToken cancellationToken = default)
             where TEntity : IEntityBase<TKey>

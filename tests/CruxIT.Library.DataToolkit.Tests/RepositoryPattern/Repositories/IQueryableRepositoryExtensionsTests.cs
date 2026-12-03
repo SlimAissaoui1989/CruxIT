@@ -43,7 +43,7 @@ public sealed class IQueryableRepositoryExtensionsTests
 
         var repository = database.CreateQueryableRepository(context);
         var ordered = await repository.OrderBy(record => record.Name).GetAllAsync();
-        var distinctNames = await repository.Distinct(record => record.Name).GetAllAsync();
+        var distinctNames = await repository.DistinctBy(record => record.Name).GetAllAsync();
         var distinctEntities = await repository.Distinct().GetAllAsync();
 
         Assert.Equal(new[] { "Ada", "Ada", "Grace" }, ordered.Select(record => record.Name));

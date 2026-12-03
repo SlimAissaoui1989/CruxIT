@@ -1,4 +1,5 @@
-﻿using AutoMapper.QueryableExtensions;
+﻿using AutoMapper;
+using AutoMapper.QueryableExtensions;
 using CruxIT.Library.DataToolkit.EntityFramework;
 using CruxIT.Library.DataToolkit.EntityFramework.BaseTypes;
 using CruxIT.Library.DataToolkit.EntityFramework.Enums;
@@ -14,19 +15,21 @@ using System.Threading.Tasks;
 
 namespace CruxIT.Library.DataToolkit.RepositoryPattern.Repositories
 {
-    public class Repository<TUnitOfWork, TKey, TEntity> : QueryableRepository<TUnitOfWork, TKey, TEntity>,
-        IRepository<TUnitOfWork, TKey, TEntity>
-        where TUnitOfWork : IUnitOfWork
+    public class Repository<TEntity, TKey> : QueryableRepository<TEntity, TKey>,
+        IRepository<TEntity, TKey>
         where TEntity : class, IEntityBase<TKey>
         where TKey : IEquatable<TKey>
     {
         protected virtual bool UseTrace { get; set; } = true;
         protected DbSet<TEntity> DbSet { get; set; }
 
-        public Repository(TUnitOfWork unitOfWork)
-            : base(unitOfWork)
+        private readonly IUnitOfWork _unitOfWork;
+
+        public Repository(IUnitOfWork unitOfWork, IMapper mapper)
+            : base(unitOfWork, mapper)
         {
-            DbSet = UnitOfWork.Set<TEntity>();
+            _unitOfWork = unitOfWork;
+            DbSet = unitOfWork.Set<TEntity>();
         }
 
         protected virtual void TrackEntityAction(TEntity entity, ActionTypes actionType)
@@ -38,13 +41,13 @@ namespace CruxIT.Library.DataToolkit.RepositoryPattern.Repositories
             switch (actionType)
             {
                 case ActionTypes.Add:
-                    e.CreatedUserId = UnitOfWork.CurrentUserId;
-                    e.CreatedUserName = UnitOfWork.CurrentUserName;
+                    e.CreatedUserId = _unitOfWork.CurrentUserId;
+                    e.CreatedUserName = _unitOfWork.CurrentUserName;
                     e.CreatedDate = DateTime.UtcNow;
                     return;
                 case ActionTypes.Update:
-                    e.LastUpdatedUserId = UnitOfWork.CurrentUserId;
-                    e.LastUpdatedUserName = UnitOfWork.CurrentUserName;
+                    e.LastUpdatedUserId = _unitOfWork.CurrentUserId;
+                    e.LastUpdatedUserName = _unitOfWork.CurrentUserName;
                     e.LastUpdatedDate = DateTime.UtcNow;
                     return;
             }
@@ -52,8 +55,8 @@ namespace CruxIT.Library.DataToolkit.RepositoryPattern.Repositories
             if (entity is ISoftDeleteEntity<TKey>)
             {
                 ISoftDeleteEntity<TKey> d = (ISoftDeleteEntity<TKey>)e;
-                d.DeletedUserId = UnitOfWork.CurrentUserId;
-                d.DeletedUserName = UnitOfWork.CurrentUserName;
+                d.DeletedUserId = _unitOfWork.CurrentUserId;
+                d.DeletedUserName = _unitOfWork.CurrentUserName;
                 d.DeletedDate = DateTime.UtcNow;
                 d.IsDeleted = true;
             }
@@ -63,7 +66,7 @@ namespace CruxIT.Library.DataToolkit.RepositoryPattern.Repositories
         {
             TrackEntityAction(entity, actionType);
             if (UseTrace)
-                UnitOfWork.Trace.Add<TEntity, TKey>(entity, actionType, cancellationToken);
+                _unitOfWork.Trace.Add<TEntity, TKey>(entity, actionType, cancellationToken);
         }
 
         public virtual async Task<TEntity> AddAsync(TEntity entity, CancellationToken cancellationToken = default)
@@ -88,10 +91,10 @@ namespace CruxIT.Library.DataToolkit.RepositoryPattern.Repositories
         private async Task<TEntity> UpdateAsync(TEntity entity, ActionTypes actionType = ActionTypes.Update, CancellationToken cancellationToken = default)
         {
             TEntity dbEntity;
-            if (UnitOfWork.DbContext.Entry(entity).State == EntityState.Detached)
+            if (_unitOfWork.DbContext.Entry(entity).State == EntityState.Detached)
             {
                 dbEntity = await GetByIdAsync(entity.Id, cancellationToken);
-                UnitOfWork.DbContext.Entry(dbEntity).CurrentValues.SetValues(entity);
+                _unitOfWork.DbContext.Entry(dbEntity).CurrentValues.SetValues(entity);
             }
             else dbEntity = entity;
             DbSet.Update(dbEntity);

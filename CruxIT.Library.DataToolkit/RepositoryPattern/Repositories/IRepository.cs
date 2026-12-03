@@ -11,8 +11,7 @@ using System.Threading.Tasks;
 
 namespace CruxIT.Library.DataToolkit.RepositoryPattern.Repositories
 {
-    public interface IRepository<TUnitOfWork, TKey, TEntity>  : IQueryableRepository<TUnitOfWork, TKey, TEntity>
-        where TUnitOfWork : IUnitOfWork
+    public interface IRepository<TEntity, TKey>  : IQueryableRepository<TEntity, TKey>
         where TEntity : class, IEntityBase<TKey>
         where TKey : IEquatable<TKey>
     {

@@ -36,13 +36,13 @@ namespace CruxIT.Library.API.Middlewares
 
         private void LogRequest(HttpContext context)
         {
-            // Capture request information
+            _logger.LogInformation("{RequestInfo}", FormatRequestInfo(context, context.Response.StatusCode));
+        }
+
+        internal static string FormatRequestInfo(HttpContext context, int statusCode)
+        {
             var method = context.Request.Method;
             var path = context.Request.Path;
-
-            string userAgentStr = context.Request.Headers["User-Agent"].ToString();
-            if (userAgentStr == null) return;
-
             var browser = context.Items[CxLibraryApiConstValues.BrowserItemTag];
 
             var os = context.Items[CxLibraryApiConstValues.OsTag];
@@ -61,10 +61,10 @@ namespace CruxIT.Library.API.Middlewares
 
             var currentLanguage = context.Items[CxLibraryApiConstValues.LanguageTag];
 
-            string responseStatus = ((HttpStatusCode)context.Response.StatusCode).ToString();
+            string responseStatus = ((HttpStatusCode)statusCode).ToString();
 
             // Log the information
-            _logger.LogInformation($"Request Info: Method: {method}" +
+            return $"Request Info: Method: {method}" +
                 $", Path: {path}" +
                 $", Browser: {browser}" +
                 $", OS: {os}" +
@@ -75,7 +75,7 @@ namespace CruxIT.Library.API.Middlewares
                 $", RoleId: {currentRoleId}" +
                 $", RoleName: {currentRoleName}" +
                 $", Language: {currentLanguage}" +
-                $", Status: {responseStatus}");
+                $", Status: {responseStatus}";
         }
     }
 }

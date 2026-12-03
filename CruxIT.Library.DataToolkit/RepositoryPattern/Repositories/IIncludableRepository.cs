@@ -9,8 +9,7 @@ using System.Threading.Tasks;
 
 namespace CruxIT.Library.DataToolkit.RepositoryPattern.Repositories
 {
-    public interface IIncludableRepository<TUnitOfWork, TKey, TEntity, out TProperty> : IQueryableRepository<TUnitOfWork, TKey, TEntity>
-            where TUnitOfWork : IUnitOfWork
+    public interface IIncludableRepository<TEntity, TKey, out TProperty> : IQueryableRepository<TEntity, TKey>
             where TEntity : class, IEntityBase<TKey>
             where TKey : IEquatable<TKey>
     {

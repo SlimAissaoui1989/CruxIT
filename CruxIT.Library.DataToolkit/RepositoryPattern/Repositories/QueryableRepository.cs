@@ -1,4 +1,5 @@
-﻿using AutoMapper.QueryableExtensions;
+﻿using AutoMapper;
+using AutoMapper.QueryableExtensions;
 using CruxIT.Library.DataToolkit.EntityFramework;
 using CruxIT.Library.DataToolkit.EntityFramework.BaseTypes;
 using CruxIT.Library.Exceptions;
@@ -13,30 +14,23 @@ using static Microsoft.EntityFrameworkCore.DbLoggerCategory;
 
 namespace CruxIT.Library.DataToolkit.RepositoryPattern.Repositories
 {
-    public class QueryableRepository<TUnitOfWork, TKey, TEntity> : IQueryableRepository<TUnitOfWork, TKey, TEntity>
-        where TUnitOfWork : IUnitOfWork
+    public class QueryableRepository<TEntity, TKey> : IQueryableRepository<TEntity, TKey>
         where TEntity : class, IEntityBase<TKey>
         where TKey : IEquatable<TKey>
     {
-        public TUnitOfWork UnitOfWork { get; }
-
         public IQueryable<TEntity> Entities { get; }
 
-        public QueryableRepository(TUnitOfWork unitOfWork) :
-            this(unitOfWork, unitOfWork.Set<TEntity>())
+        public IMapper Mapper { get; }
+
+        public QueryableRepository(IUnitOfWork unitOfWork, IMapper mapper) :
+            this(mapper, unitOfWork.Set<TEntity>())
         {
         }
 
-        internal QueryableRepository(TUnitOfWork unitOfWork, IQueryable<TEntity> entities)
+        internal QueryableRepository(IMapper mapper, IQueryable<TEntity> entities)
         {
-            UnitOfWork = unitOfWork;
             Entities = entities;
-        }
-
-        private void CheckAutoMapper()
-        {
-            if (UnitOfWork.Mapper == null)
-                throw new InvalidOperationException("AutoMapper is not configured (UnitOfWork.Mapper is null).");
+            Mapper = mapper;
         }
 
         public virtual async Task<TEntity?> GetFirstOrDefaultAsync(Expression<Func<TEntity, bool>>? predicate = null, CancellationToken cancellationToken = default)
@@ -48,15 +42,13 @@ namespace CruxIT.Library.DataToolkit.RepositoryPattern.Repositories
 
         public virtual async Task<TResult?> GetFirstOrDefaultAsync<TResult>(Expression<Func<TEntity, bool>>? predicate = null, CancellationToken cancellationToken = default)
         {
-            CheckAutoMapper();
-
             IQueryable<TEntity> query = Entities.AsNoTracking();
 
             if (predicate is not null)
                 query = query.Where(predicate);
 
             return await query
-                .ProjectTo<TResult>(UnitOfWork.Mapper!.ConfigurationProvider)
+                .ProjectTo<TResult>(Mapper.ConfigurationProvider)
                 .FirstOrDefaultAsync(cancellationToken);
         }
 
@@ -72,24 +64,86 @@ namespace CruxIT.Library.DataToolkit.RepositoryPattern.Repositories
             return result;
         }
 
+        public virtual async Task<TEntity?> GetSingleOrDefaultAsync(Expression<Func<TEntity, bool>>? predicate = null, CancellationToken cancellationToken = default)
+        {
+            return predicate is null
+                ? await Entities.SingleOrDefaultAsync(cancellationToken)
+                : await Entities.SingleOrDefaultAsync(predicate, cancellationToken);
+        }
+
+        public virtual async Task<TResult?> GetSingleOrDefaultAsync<TResult>(Expression<Func<TEntity, bool>>? predicate = null, CancellationToken cancellationToken = default)
+        {
+            IQueryable<TEntity> query = Entities.AsNoTracking();
+
+            if (predicate is not null)
+                query = query.Where(predicate);
+
+            return await query
+                .ProjectTo<TResult>(Mapper.ConfigurationProvider)
+                .SingleOrDefaultAsync(cancellationToken);
+        }
+
+        public virtual async Task<TEntity> GetSingleAsync(Expression<Func<TEntity, bool>>? predicate = null, CancellationToken cancellationToken = default)
+        {
+            TEntity? entity = await GetSingleOrDefaultAsync(predicate, cancellationToken) ?? throw EntityNotFoundException();
+            return entity;
+        }
+
+        public virtual async Task<TResult> GetSingleAsync<TResult>(Expression<Func<TEntity, bool>>? predicate, CancellationToken cancellationToken = default)
+        {
+            TResult? result = await GetSingleOrDefaultAsync<TResult>(predicate, cancellationToken) ?? throw EntityNotFoundException();
+            return result;
+        }
+
+        public virtual async Task<TEntity?> GetLastOrDefaultAsync(Expression<Func<TEntity, bool>>? predicate = null, CancellationToken cancellationToken = default)
+        {
+            return predicate is null
+                ? await Entities.LastOrDefaultAsync(cancellationToken)
+                : await Entities.LastOrDefaultAsync(predicate, cancellationToken);
+        }
+
+        public virtual async Task<TResult?> GetLastOrDefaultAsync<TResult>(Expression<Func<TEntity, bool>>? predicate = null, CancellationToken cancellationToken = default)
+        {
+            IQueryable<TEntity> query = Entities.AsNoTracking();
+
+            if (predicate is not null)
+                query = query.Where(predicate);
+
+            return await query
+                .ProjectTo<TResult>(Mapper.ConfigurationProvider)
+                .LastOrDefaultAsync(cancellationToken);
+        }
+
+        public virtual async Task<TEntity> GetLastAsync(Expression<Func<TEntity, bool>>? predicate = null, CancellationToken cancellationToken = default)
+        {
+            TEntity? entity = await GetLastOrDefaultAsync(predicate, cancellationToken) ?? throw EntityNotFoundException();
+            return entity;
+        }
+
+        public virtual async Task<TResult> GetLastAsync<TResult>(Expression<Func<TEntity, bool>>? predicate, CancellationToken cancellationToken = default)
+        {
+            TResult? result = await GetLastOrDefaultAsync<TResult>(predicate, cancellationToken) ?? throw EntityNotFoundException();
+            return result;
+        }
+
         public virtual async Task<TEntity> GetByIdAsync(TKey id, CancellationToken cancellationToken = default)
         {
-            return await GetFirstAsync(c => c.Id.Equals(id), cancellationToken);
+            return await GetSingleAsync(c => c.Id.Equals(id), cancellationToken);
         }
 
         public virtual async Task<TResult> GetByIdAsync<TResult>(TKey id, CancellationToken cancellationToken = default)
         {
-            return await GetFirstAsync<TResult>(c => c.Id.Equals(id), cancellationToken);
+            return await GetSingleAsync<TResult>(c => c.Id.Equals(id), cancellationToken);
         }
 
         public virtual async Task<TEntity?> GetByIdOrDefaultAsync(TKey id, CancellationToken cancellationToken = default)
         {
-            return await GetFirstOrDefaultAsync(c => c.Id.Equals(id), cancellationToken);
+            return await GetSingleOrDefaultAsync(c => c.Id.Equals(id), cancellationToken);
         }
 
         public virtual async Task<TResult?> GetByIdOrDefaultAsync<TResult>(TKey id, CancellationToken cancellationToken = default)
         {
-            return await GetFirstOrDefaultAsync<TResult>(c => c.Id.Equals(id), cancellationToken);
+            return await GetSingleOrDefaultAsync<TResult>(c => c.Id.Equals(id), cancellationToken);
         }
 
         public async virtual Task<List<TEntity>> GetAllAsync(Expression<Func<TEntity, bool>>? predicate = null, CancellationToken cancellationToken = default)
@@ -104,16 +158,21 @@ namespace CruxIT.Library.DataToolkit.RepositoryPattern.Repositories
 
         public async virtual Task<List<TResult>> GetAllAsync<TResult>(Expression<Func<TEntity, bool>>? predicate = null, CancellationToken cancellationToken = default)
         {
-            CheckAutoMapper();
-
             IQueryable<TEntity> query = Entities.AsNoTracking();
 
             if (predicate is not null)
                 query = query.Where(predicate);
 
             return await query
-                .ProjectTo<TResult>(UnitOfWork.Mapper!.ConfigurationProvider)
+                .ProjectTo<TResult>(Mapper.ConfigurationProvider)
                 .ToListAsync(cancellationToken);
+        }
+
+        public async virtual Task<bool> IsAllAsync<TResult>(Expression<Func<TEntity, bool>> predicate, CancellationToken cancellationToken = default)
+        {
+            IQueryable<TEntity> query = Entities.AsNoTracking();
+
+            return await query.AllAsync(predicate, cancellationToken);
         }
 
         private IQueryable<TEntity> ApplyPredicate(Expression<Func<TEntity, bool>>? predicate)
@@ -133,6 +192,13 @@ namespace CruxIT.Library.DataToolkit.RepositoryPattern.Repositories
             return predicate is null
                 ? Entities.CountAsync(cancellationToken)
                 : Entities.CountAsync(predicate, cancellationToken);
+        }
+
+        public virtual Task<long> LongCountAsync(Expression<Func<TEntity, bool>>? predicate = null, CancellationToken cancellationToken = default)
+        {
+            return predicate is null
+                ? Entities.LongCountAsync(cancellationToken)
+                : Entities.LongCountAsync(predicate, cancellationToken);
         }
 
         public virtual async Task<(List<TEntity> Items, int TotalCount)> GetPagedAsync(
@@ -184,6 +250,24 @@ namespace CruxIT.Library.DataToolkit.RepositoryPattern.Repositories
 
         public virtual Task<decimal?> SumAsync(Expression<Func<TEntity, decimal?>> selector, Expression<Func<TEntity, bool>>? predicate = null, CancellationToken cancellationToken = default)
             => ApplyPredicate(predicate).SumAsync(selector, cancellationToken);
+
+        public virtual Task<float> AverageAsync(Expression<Func<TEntity, float>> selector, Expression<Func<TEntity, bool>>? predicate = null, CancellationToken cancellationToken = default)
+            => ApplyPredicate(predicate).AverageAsync(selector, cancellationToken);
+
+        public virtual Task<float?> AverageAsync(Expression<Func<TEntity, float?>> selector, Expression<Func<TEntity, bool>>? predicate = null, CancellationToken cancellationToken = default)
+            => ApplyPredicate(predicate).AverageAsync(selector, cancellationToken);
+
+        public virtual Task<double> AverageAsync(Expression<Func<TEntity, double>> selector, Expression<Func<TEntity, bool>>? predicate = null, CancellationToken cancellationToken = default)
+            => ApplyPredicate(predicate).AverageAsync(selector, cancellationToken);
+
+        public virtual Task<double?> AverageAsync(Expression<Func<TEntity, double?>> selector, Expression<Func<TEntity, bool>>? predicate = null, CancellationToken cancellationToken = default)
+            => ApplyPredicate(predicate).AverageAsync(selector, cancellationToken);
+
+        public virtual Task<decimal> AverageAsync(Expression<Func<TEntity, decimal>> selector, Expression<Func<TEntity, bool>>? predicate = null, CancellationToken cancellationToken = default)
+            => ApplyPredicate(predicate).AverageAsync(selector, cancellationToken);
+
+        public virtual Task<decimal?> AverageAsync(Expression<Func<TEntity, decimal?>> selector, Expression<Func<TEntity, bool>>? predicate = null, CancellationToken cancellationToken = default)
+            => ApplyPredicate(predicate).AverageAsync(selector, cancellationToken);
 
         public virtual Task<TResult> MinAsync<TResult>(Expression<Func<TEntity, TResult>> selector, Expression<Func<TEntity, bool>>? predicate = null, CancellationToken cancellationToken = default)
         {

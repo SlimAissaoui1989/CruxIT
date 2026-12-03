@@ -32,26 +32,38 @@ namespace CruxIT.Library.Loggings
                 return;
 
             string message = formatter(state, exception);
-            string errorPath = Path.Combine(_basePath, "Error");
+            string errorPath = Path.Combine(_basePath, $"{DateTime.UtcNow:yyyy-MM-dd}");
             string targetPath = logLevel >= LogLevel.Error ? errorPath : _basePath;
             EnsureDirectory(targetPath);
 
-            string prefix = logLevel >= LogLevel.Error ? "Err-" : "";
-            string fileName = $"{prefix}Log_{DateTime.Today:yyyy-MM-dd}.txt";
+            string fileName = $"Error-Details.txt";
             string filePath = Path.Combine(targetPath, fileName);
 
             string method = ExtractCallerMethod();
             string formattedLog =
-$@"____________________________________________________________________________
-[{DateTime.Now:dd/MM/yyyy HH:mm:ss}]
----------------------
+$@"
+===============================================================================
+*********************************______Begin______*****************************
+-------------------------------------------------------------------------------
+===========================[{DateTime.UtcNow:dd/MM/yyyy HH:mm:ss.fffff}]=========================
+-------------------------------------------------------------------------------
+
 ---> Category: {_categoryName}
 ---> Method: {method}
----------------------
+_______________________________________________________________________________
+
 ---> Level: {logLevel}
----------------------
+_______________________________________________________________________________
+
 ---> Message: {message}
-{(exception != null ? $"Exception: {exception}" : "")}
+
+{(exception is null ? string.Empty : $"---> Exception details:{Environment.NewLine}{exception.ToString()}")}
+
+-------------------------------------------------------------------------------
+**********************************______End______******************************
+-------------------------------------------------------------------------------
+===============================================================================
+
 ";
 
             lock (_lock)
@@ -60,7 +72,7 @@ $@"____________________________________________________________________________
             }
 
             // Optional: write to console
-            Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] [{logLevel}] {message}");
+            //Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] [{logLevel}] {message}");
         }
 
         private void EnsureDirectory(string path)

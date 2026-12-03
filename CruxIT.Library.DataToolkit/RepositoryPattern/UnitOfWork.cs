@@ -5,6 +5,7 @@ using CruxIT.Library.DataToolkit.RepositoryPattern.Repositories;
 using CruxIT.Library.Events;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
@@ -15,19 +16,17 @@ using System.Threading.Tasks;
 
 namespace CruxIT.Library.DataToolkit.RepositoryPattern
 {
-    public class UnitOfWork<TDbContext> : IUnitOfWork<TDbContext>
-        where TDbContext : CxDbContext, new()// no need for `new()` when injecting
+    public class UnitOfWork : IUnitOfWork
     {
-        private readonly TDbContext _context;
+        private readonly CxDbContext _context;
         private bool _disposed;
         private bool _raisingSavedChanges; // re-entrancy guard
 
         public event CxAsyncEventHandler? SavedChangesAsync;
 
-        public TDbContext DbContext => _context;
+        public CxDbContext DbContext => _context;
         CxDbContext IUnitOfWork.DbContext => DbContext;
 
-        public string? CurrentLanguageId { get; set; }
         public Guid? CurrentUserId { get; set; }
         public string? CurrentUserName { get; set; }
         public int? CurrentRoleId { get; set; }
@@ -37,30 +36,14 @@ namespace CruxIT.Library.DataToolkit.RepositoryPattern
         public virtual string? OS { get; set; }
         public virtual string? Device { get; set; }
 
-        public IMapper? Mapper { get; set; }
-
         public IDbContextTransaction? CurrentTransaction => _context.Database.CurrentTransaction;
 
-        public ITraceRepository Trace => GetRepository<TraceRepository>();
+        public ITraceRepository Trace { get;}
 
-        private Dictionary<Type, object> Repositories { get; set; } = new Dictionary<Type, object>();
-
-        public UnitOfWork(TDbContext context, IMapper? mapper = null)
+        public UnitOfWork(CxDbContext context, IMapper mapper)
         {
             _context = context ?? throw new ArgumentNullException(nameof(context));
-            Mapper = mapper;
-            Repositories = new Dictionary<Type, object>();
-        }
-
-        protected TRepository GetRepository<TRepository>()
-            where TRepository : class
-        {
-            Type type = typeof(TRepository);
-            if (!Repositories.ContainsKey(type))
-            {
-                Repositories[type] = Activator.CreateInstance(type, this)!;
-            }
-            return (TRepository)Repositories[type];
+            Trace = new TraceRepository(this, mapper);
         }
 
         private async Task OnSavedChangesAsync()

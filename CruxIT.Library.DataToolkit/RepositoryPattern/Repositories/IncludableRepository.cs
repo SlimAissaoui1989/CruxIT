@@ -1,3 +1,4 @@
+using AutoMapper;
 using CruxIT.Library.DataToolkit.EntityFramework;
 using CruxIT.Library.DataToolkit.EntityFramework.BaseTypes;
 using Microsoft.EntityFrameworkCore.Query;
@@ -6,8 +7,7 @@ using System.Linq;
 
 namespace CruxIT.Library.DataToolkit.RepositoryPattern.Repositories
 {
-    public class IncludableRepository<TUnitOfWork, TKey, TEntity, TProperty> : QueryableRepository<TUnitOfWork, TKey, TEntity>, IIncludableRepository<TUnitOfWork, TKey, TEntity, TProperty>
-        where TUnitOfWork : IUnitOfWork
+    public class IncludableRepository<TEntity, TKey, TProperty> : QueryableRepository<TEntity, TKey>, IIncludableRepository<TEntity, TKey, TProperty>
         where TEntity : class, IEntityBase<TKey>
         where TKey : IEquatable<TKey>
     {
@@ -16,8 +16,8 @@ namespace CruxIT.Library.DataToolkit.RepositoryPattern.Repositories
             get => (IIncludableQueryable<TEntity, TProperty>)base.Entities;
         }
 
-        internal IncludableRepository(TUnitOfWork unitOfWork, IIncludableQueryable<TEntity, TProperty> entities)
-            : base(unitOfWork, entities)
+        internal IncludableRepository(IMapper mapper, IIncludableQueryable<TEntity, TProperty> entities)
+            : base(mapper, entities)
         {
         }
     }

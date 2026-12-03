@@ -7,30 +7,30 @@ namespace CruxIT.Library.API.Tests.Middlewares;
 
 public sealed class RequestLoggingTests
 {
-    [Fact]
-    public async Task InvokeAsync_CallsNextAndLogsRequestContext()
+    [Theory]
+    [InlineData("POST", "/api/items", StatusCodes.Status201Created, "Created", "Ada")]
+    [InlineData("GET", "/api/categories/999", StatusCodes.Status404NotFound, "NotFound", null)]
+    public async Task InvokeAsync_LogsRequestContextAfterCallingNext(
+        string method, string path, int statusCode, string statusName, string? userName)
     {
-        var nextCalled = false;
         var logger = new CapturingLogger<RequestLogging>();
         var middleware = new RequestLogging(context =>
         {
-            nextCalled = true;
-            context.Response.StatusCode = StatusCodes.Status201Created;
+            context.Response.StatusCode = statusCode;
+            context.Items[CxLibraryApiConstValues.UserNameTag] = userName;
             return Task.CompletedTask;
         }, logger);
         var context = new DefaultHttpContext();
-        context.Request.Method = "POST";
-        context.Request.Path = "/api/items";
+        context.Request.Method = method;
+        context.Request.Path = path;
         context.Request.Headers.UserAgent = "test-agent";
-        context.Items[CxLibraryApiConstValues.UserNameTag] = "Ada";
 
         await middleware.InvokeAsync(context);
 
-        Assert.True(nextCalled);
         var message = Assert.Single(logger.Messages);
-        Assert.Contains("Method: POST", message);
-        Assert.Contains("Path: /api/items", message);
-        Assert.Contains("UserName: Ada", message);
-        Assert.Contains("Status: Created", message);
+        Assert.Contains($"Method: {method}", message);
+        Assert.Contains($"Path: {path}", message);
+        Assert.Contains($"UserName: {userName}, RoleId:", message);
+        Assert.Contains($"Status: {statusName}", message);
     }
 }

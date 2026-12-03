@@ -11,8 +11,8 @@ internal sealed class TestDbContext : CxDbContext
     public TestDbContext(DbContextOptions<TestDbContext> options)
         : base(options) { }
 
-    public DbSet<TestRecord> Records => Set<TestRecord>();
-    public DbSet<TestPlainRecord> PlainRecords => Set<TestPlainRecord>();
-    public DbSet<TestDateTimeRecord> DateTimeRecords => Set<TestDateTimeRecord>();
-    public DbSet<TestChild> Children => Set<TestChild>();
+    public DbSet<TestRecord> Records { get; set; }
+    public DbSet<TestPlainRecord> PlainRecords { get; set; }
+    public DbSet<TestDateTimeRecord> DateTimeRecords { get; set; }
+    public DbSet<TestChild> Children { get; set; }
 }

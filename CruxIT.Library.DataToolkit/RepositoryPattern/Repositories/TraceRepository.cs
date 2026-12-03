@@ -1,4 +1,5 @@
-﻿using CruxIT.Library.DataToolkit.EntityFramework;
+﻿using AutoMapper;
+using CruxIT.Library.DataToolkit.EntityFramework;
 using CruxIT.Library.DataToolkit.EntityFramework.BaseTypes;
 using CruxIT.Library.DataToolkit.EntityFramework.Entities;
 using CruxIT.Library.DataToolkit.EntityFramework.Enums;
@@ -13,14 +14,18 @@ using System.Threading.Tasks;
 
 namespace CruxIT.Library.DataToolkit.RepositoryPattern.Repositories
 {
-    public class TraceRepository : Repository<IUnitOfWork, long, Trace>, ITraceRepository
+    public class TraceRepository : Repository<Trace, long>, ITraceRepository
     {
         private int _numberOfTrace = 0;
         private int _numberOfExecutingTrace = 0;
         private bool _traceIsSaved = false;
-        public TraceRepository(IUnitOfWork unitOfWork) : base(unitOfWork)
+        private readonly IUnitOfWork _unitOfWork;
+
+        public TraceRepository(IUnitOfWork unitOfWork, IMapper mapper) 
+            : base(unitOfWork, mapper)
         {
             UseTrace = false;
+            _unitOfWork = unitOfWork;
         }
 
         public override sealed Task<Trace> UpdateAsync(Trace entity, CancellationToken cancellationToken = default)
@@ -44,7 +49,7 @@ namespace CruxIT.Library.DataToolkit.RepositoryPattern.Repositories
         {
             _numberOfTrace++;
 
-            UnitOfWork.SavedChangesAsync += async (s, e) =>
+            _unitOfWork.SavedChangesAsync += async (s, e) =>
             {
                 if (!_traceIsSaved)
                 {
@@ -56,20 +61,20 @@ namespace CruxIT.Library.DataToolkit.RepositoryPattern.Repositories
                         WriteIndented = true
                     };
 
-                    if (UnitOfWork.CurrentUserId != null)
+                    if (_unitOfWork.CurrentUserId != null)
                     {
                         Trace trace = new()
                         {
                             ActionType = actionType,
                             TableId = entity.Id.ToString()!,
                             TableName = entity.GetType().Name,
-                            UserId = UnitOfWork.CurrentUserId ?? Guid.Empty,
-                            UserName = UnitOfWork.CurrentUserName!,
+                            UserId = _unitOfWork.CurrentUserId ?? Guid.Empty,
+                            UserName = _unitOfWork.CurrentUserName!,
                             ActionDate = DateTime.UtcNow,
-                            Browser = UnitOfWork.Browser,
-                            Device = UnitOfWork.Device,
-                            IpAdress = UnitOfWork.IpAdress,
-                            OS = UnitOfWork.OS,
+                            Browser = _unitOfWork.Browser,
+                            Device = _unitOfWork.Device,
+                            IpAdress = _unitOfWork.IpAdress,
+                            OS = _unitOfWork.OS,
                             Value = JsonSerializer.Serialize(entity, options)
                         };
                         await base.AddAsync(trace, cancellationToken);
@@ -78,7 +83,7 @@ namespace CruxIT.Library.DataToolkit.RepositoryPattern.Repositories
                     if (_numberOfTrace == _numberOfExecutingTrace)
                     {
                         _traceIsSaved = true;
-                        await UnitOfWork.SaveChangesAsync(cancellationToken);
+                        await _unitOfWork.SaveChangesAsync(cancellationToken);
                     }
                 }
             };

@@ -1,11 +1,8 @@
-﻿using AutoMapper;
-using CruxIT.Library.API.Helper;
+﻿using CruxIT.Library.API.Helper;
 using CruxIT.Library.DataToolkit.EntityFramework;
 using CruxIT.Library.DataToolkit.RepositoryPattern;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -17,27 +14,20 @@ using UAParser;
 
 namespace CruxIT.Library.API.Controller
 {
-    public abstract class CxControllerBase<TDbContext, TUnitOfWork> : ControllerBase
-        where TDbContext : CxDbContext, new()
-        where TUnitOfWork : IUnitOfWork<TDbContext>
+    public abstract class CxControllerBase : ControllerBase
     {
-        protected IConfiguration Config { get; }
-        protected ILogger<CxControllerBase<TDbContext, TUnitOfWork>> Logger { get; }
-        protected TUnitOfWork UnitOfWork { get; }
+        protected IUnitOfWork UnitOfWork { get; }
 
         public Guid? CurrentUserId { get; private set; }
         public string? CurrentUserName { get; private set; }
         public int? CurrentRoleId { get; private set; }
         public string? CurrentRoleName { get; private set; }
 
-        public string? CurrentLanguageId { get; private set; }
         public virtual IPAddress? IpAdress { get; private set; }
 
         public virtual string? Browser { get; private set; }
         public virtual string? OS { get; private set; }
         public virtual string? Device { get; private set; }
-
-        public IMapper Mapper { get; }
 
         [ControllerContext]
         public new ControllerContext ControllerContext
@@ -54,14 +44,10 @@ namespace CruxIT.Library.API.Controller
                 UnitOfWork.CurrentRoleId = CurrentRoleId;
                 UnitOfWork.CurrentRoleName = CurrentRoleName;
 
-                UnitOfWork.CurrentLanguageId = CurrentLanguageId;
-
                 UnitOfWork.IpAdress = IpAdress?.ToString();
                 UnitOfWork.Browser = Browser;
                 UnitOfWork.OS = OS;
                 UnitOfWork.Device = Device;
-
-                UnitOfWork.Mapper = Mapper;
             }
         }
 
@@ -101,20 +87,11 @@ namespace CruxIT.Library.API.Controller
             }
             CurrentRoleName = HttpContext.User?.FindFirstValue(CxLibraryApiConstValues.RoleNameTag);
             HttpContext.Items[CxLibraryApiConstValues.RoleNameTag] = CurrentRoleName;
-
-            CurrentLanguageId = HttpContext.Request.Headers[CxLibraryApiConstValues.LanguageTag].ToString();
-            HttpContext.Items[CxLibraryApiConstValues.LanguageTag] = CurrentLanguageId;
         }
 
-        protected CxControllerBase(IConfiguration configuration,
-            ILogger<CxControllerBase<TDbContext, TUnitOfWork>> logger,
-            TUnitOfWork unitOfWork,
-            IMapper mapper)
+        protected CxControllerBase(IUnitOfWork unitOfWork)
         {
-            Config = configuration;
-            Logger = logger;
             UnitOfWork = unitOfWork;
-            Mapper = mapper;
         }
     }
 }

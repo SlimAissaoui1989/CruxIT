@@ -1,9 +1,11 @@
+using AutoMapper;
 using CruxIT.Library.DataToolkit.RepositoryPattern;
 using CruxIT.Library.DataToolkit.RepositoryPattern.Repositories;
 using CruxIT.Library.DataToolkit.Tests.TestData;
 using CruxIT.Library.DataToolkit.Tests.TestData.Entities;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace CruxIT.Library.DataToolkit.Tests.Fixtures;
 
@@ -34,25 +36,27 @@ internal sealed class TestDatabase : IAsyncDisposable
         return database;
     }
 
+    public IMapper Mapper { get; } = new MapperConfiguration(_ => { }, NullLoggerFactory.Instance).CreateMapper();
+
     public TestDbContext CreateContext() => new(_options);
 
-    public QueryableRepository<UnitOfWork<TestDbContext>, int, TestRecord> CreateQueryableRepository(TestDbContext context)
+    public QueryableRepository<TestRecord, int> CreateQueryableRepository(TestDbContext context)
     {
-        var unitOfWork = new UnitOfWork<TestDbContext>(context);
-        return new QueryableRepository<UnitOfWork<TestDbContext>, int, TestRecord>(unitOfWork);
+        var unitOfWork = new UnitOfWork(context, Mapper);
+        return new QueryableRepository<TestRecord, int>(unitOfWork, Mapper);
     }
 
-    public QueryableRepository<UnitOfWork<TestDbContext>, int, TEntity> CreateQueryableRepository<TEntity>(TestDbContext context)
+    public QueryableRepository<TEntity, int> CreateQueryableRepository<TEntity>(TestDbContext context)
         where TEntity : class, CruxIT.Library.DataToolkit.EntityFramework.BaseTypes.IEntityBase<int>
     {
-        var unitOfWork = new UnitOfWork<TestDbContext>(context);
-        return new QueryableRepository<UnitOfWork<TestDbContext>, int, TEntity>(unitOfWork);
+        var unitOfWork = new UnitOfWork(context, Mapper);
+        return new QueryableRepository<TEntity, int>(unitOfWork, Mapper);
     }
 
     public TestRepository<TEntity> CreateRepository<TEntity>(TestDbContext context)
         where TEntity : class, CruxIT.Library.DataToolkit.EntityFramework.BaseTypes.IEntityBase<int>
     {
-        return new TestRepository<TEntity>(new UnitOfWork<TestDbContext>(context));
+        return new TestRepository<TEntity>(new UnitOfWork(context, Mapper), Mapper);
     }
 
     public ValueTask DisposeAsync() => _connection.DisposeAsync();

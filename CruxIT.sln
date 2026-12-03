@@ -1,7 +1,7 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio Version 17
-VisualStudioVersion = 17.14.36603.0
+# Visual Studio Version 18
+VisualStudioVersion = 18.8.12021.73 stable
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CruxIT.Library", "CruxIT.Library\CruxIT.Library.csproj", "{79063D43-EF85-494B-96E8-6F398FA69A28}"
 EndProject
@@ -9,13 +9,13 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CruxIT.Library.DataToolkit"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CruxIT.Library.API", "CruxIT.Library.API\CruxIT.Library.API.csproj", "{54FA1B27-DF0F-46F2-9927-8484C08D7852}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Tests", "Tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CruxIT.Library.Tests", "tests\CruxIT.Library.Tests\CruxIT.Library.Tests.csproj", "{9A2DF24B-55CD-4526-990F-8780ACDD467E}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CruxIT.Library.DataToolkit.Tests", "tests\CruxIT.Library.DataToolkit.Tests\CruxIT.Library.DataToolkit.Tests.csproj", "{B8F397E3-EB23-4EA2-A01E-22BB524D2BE2}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CruxIT.Library.DataToolkit.Tests", "Tests\CruxIT.Library.DataToolkit.Tests\CruxIT.Library.DataToolkit.Tests.csproj", "{B8F397E3-EB23-4EA2-A01E-22BB524D2BE2}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CruxIT.Library.API.Tests", "tests\CruxIT.Library.API.Tests\CruxIT.Library.API.Tests.csproj", "{3F494EAC-AD10-4D11-8297-3D59ED07FF49}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CruxIT.Library.API.Tests", "Tests\CruxIT.Library.API.Tests\CruxIT.Library.API.Tests.csproj", "{3F494EAC-AD10-4D11-8297-3D59ED07FF49}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
