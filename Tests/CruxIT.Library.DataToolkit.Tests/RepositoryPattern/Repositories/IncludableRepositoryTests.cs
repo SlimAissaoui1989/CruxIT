@@ -20,7 +20,7 @@ public sealed class IncludableRepositoryTests
                 [
                     new TestChild
                     {
-                        Detail = new TestDetail { Description = "Nested detail" }
+                        Detail = [new TestDetail { Description = "Nested detail" }]
                     }
                 ]
             });
@@ -36,7 +36,7 @@ public sealed class IncludableRepositoryTests
 
         var child = Assert.Single(record.Children);
         Assert.NotNull(child.Detail);
-        Assert.Equal("Nested detail", child.Detail.Description);
+        Assert.Equal("Nested detail", child.Detail.First().Description);
     }
 
     [Fact]
@@ -53,11 +53,11 @@ public sealed class IncludableRepositoryTests
                 [
                     new TestChild
                     {
-                        Detail = new TestDetail
+                        Detail = [new TestDetail
                         {
                             Description = "Detail",
                             Metadata = new TestMetadata { Value = "Nested metadata" }
-                        }
+                        }]
                     }
                 ]
             };
@@ -74,7 +74,7 @@ public sealed class IncludableRepositoryTests
             .GetByIdAsync(childId);
 
         Assert.NotNull(result.Detail);
-        Assert.NotNull(result.Detail.Metadata);
-        Assert.Equal("Nested metadata", result.Detail.Metadata.Value);
+        Assert.NotNull(result.Detail.First().Metadata);
+        Assert.Equal("Nested metadata", result.Detail.First().Metadata!.Value);
     }
 }

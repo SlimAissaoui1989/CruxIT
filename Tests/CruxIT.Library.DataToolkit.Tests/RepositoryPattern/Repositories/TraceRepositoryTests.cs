@@ -49,7 +49,10 @@ public sealed class TraceRepositoryTests
         await using var database = await TestDatabase.CreateAsync();
         await using var context = database.CreateContext();
         var parent = new TestRecord { Name = "Parent" };
-        context.Records.Add(parent);
+        var detail1 = new TestDetail { Description = "Detail1" };
+        var detail2 = new TestDetail { Description = "Detail2" };
+        var detail3 = new TestDetail { Description = "Detail1" };
+        context.AddRange(parent, detail1, detail2, detail3);
         await context.SaveChangesAsync();
 
         var unitOfWork = new UnitOfWork(context, database.Mapper)
@@ -61,7 +64,11 @@ public sealed class TraceRepositoryTests
             unitOfWork.Trace.SerializerOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 
         var repository = new Repository<TestChild, int>(unitOfWork, database.Mapper);
-        var child = new TestChild { TestRecord = parent };
+        var child = new TestChild
+        {
+            TestRecord = parent,
+            Detail = [detail1, detail2, detail3]
+        };
 
         await repository.AddAsync(child);
         await unitOfWork.SaveChangesAsync();
@@ -72,6 +79,7 @@ public sealed class TraceRepositoryTests
         Assert.False(json.RootElement.TryGetProperty(parentProperty, out _));
         Assert.False(json.RootElement.TryGetProperty(detailProperty, out _));
         Assert.Same(parent, child.TestRecord);
+        Assert.Equal(new[] { detail1, detail2, detail3 }, child.Detail);
     }
 
     [Fact]

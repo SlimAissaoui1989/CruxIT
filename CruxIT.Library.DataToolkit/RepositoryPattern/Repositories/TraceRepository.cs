@@ -71,8 +71,7 @@ namespace CruxIT.Library.DataToolkit.RepositoryPattern.Repositories
                             if (options.Converters[index] is SimpleTypeConverter<TEntity>)
                                 options.Converters.RemoveAt(index);
 
-                        options.Converters.Insert(0, new SimpleTypeConverter<TEntity>(
-                            propertyType => typeof(IEntityBase).IsAssignableFrom(propertyType)));
+                        options.Converters.Insert(0, new SimpleTypeConverter<TEntity>(IsEntityReference));
 
                         Trace trace = new()
                         {
@@ -98,6 +97,15 @@ namespace CruxIT.Library.DataToolkit.RepositoryPattern.Repositories
                     }
                 }
             };
+        }
+
+        private static bool IsEntityReference(Type propertyType)
+        {
+            return typeof(IEntityBase).IsAssignableFrom(propertyType)
+                || propertyType.GetInterfaces().Append(propertyType).Any(type =>
+                    type.IsGenericType
+                    && type.GetGenericTypeDefinition() == typeof(IEnumerable<>)
+                    && typeof(IEntityBase).IsAssignableFrom(type.GetGenericArguments()[0]));
         }
 
         public virtual async Task<List<Trace>> GetEntityTraceAsync(string tableName, string tableId, CancellationToken cancellationToken = default)
