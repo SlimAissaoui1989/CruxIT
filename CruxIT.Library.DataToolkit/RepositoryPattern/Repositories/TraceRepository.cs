@@ -16,16 +16,27 @@ namespace CruxIT.Library.DataToolkit.RepositoryPattern.Repositories
 {
     public class TraceRepository : Repository<Trace, long>, ITraceRepository
     {
+        private static readonly JsonSerializerOptions DefaultSerializerOptions = new()
+        {
+            ReferenceHandler = ReferenceHandler.IgnoreCycles,
+            PropertyNamingPolicy = null,
+            WriteIndented = true
+        };
+
         private int _numberOfTrace = 0;
         private int _numberOfExecutingTrace = 0;
         private bool _traceIsSaved = false;
         private readonly IUnitOfWork _unitOfWork;
 
-        public TraceRepository(IUnitOfWork unitOfWork, IMapper mapper) 
+        /// <inheritdoc />
+        public JsonSerializerOptions? SerializerOptions { get; set; }
+
+        public TraceRepository(IUnitOfWork unitOfWork, IMapper mapper)
             : base(unitOfWork, mapper)
         {
             UseTrace = false;
             _unitOfWork = unitOfWork;
+            SerializerOptions = new JsonSerializerOptions(DefaultSerializerOptions);
         }
 
         public override sealed Task<Trace> UpdateAsync(Trace entity, CancellationToken cancellationToken = default)
@@ -53,16 +64,16 @@ namespace CruxIT.Library.DataToolkit.RepositoryPattern.Repositories
             {
                 if (!_traceIsSaved)
                 {
-                    var options = new JsonSerializerOptions
-                    {
-                        Converters = { new SimpleTypeConverter<TEntity>() },
-                        ReferenceHandler = ReferenceHandler.IgnoreCycles,
-                        PropertyNamingPolicy = null,
-                        WriteIndented = true
-                    };
-
                     if (_unitOfWork.CurrentUserId != null)
                     {
+                        var options = new JsonSerializerOptions(SerializerOptions ?? DefaultSerializerOptions);
+                        for (var index = options.Converters.Count - 1; index >= 0; index--)
+                            if (options.Converters[index] is SimpleTypeConverter<TEntity>)
+                                options.Converters.RemoveAt(index);
+
+                        options.Converters.Insert(0, new SimpleTypeConverter<TEntity>(
+                            propertyType => typeof(IEntityBase).IsAssignableFrom(propertyType)));
+
                         Trace trace = new()
                         {
                             ActionType = actionType,

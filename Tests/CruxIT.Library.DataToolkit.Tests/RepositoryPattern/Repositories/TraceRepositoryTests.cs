@@ -5,13 +5,16 @@ using CruxIT.Library.DataToolkit.RepositoryPattern.Repositories;
 using CruxIT.Library.DataToolkit.Tests.Fixtures;
 using CruxIT.Library.DataToolkit.Tests.TestData.Entities;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 
 namespace CruxIT.Library.DataToolkit.Tests.RepositoryPattern.Repositories;
 
 public sealed class TraceRepositoryTests
 {
-    [Fact]
-    public async Task AddAsync_WithCurrentUser_RecordsEntityChange()
+    [Theory]
+    [InlineData(false, "Name")]
+    [InlineData(true, "name")]
+    public async Task AddAsync_WithCurrentUser_RecordsEntityChange(bool customizeOptions, string nameProperty)
     {
         await using var database = await TestDatabase.CreateAsync();
         await using var context = database.CreateContext();
@@ -20,6 +23,9 @@ public sealed class TraceRepositoryTests
             CurrentUserId = Guid.NewGuid(),
             CurrentUserName = "Ada"
         };
+        if (customizeOptions)
+            unitOfWork.Trace.SerializerOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+
         var repository = new Repository<TestRecord, int>(unitOfWork, database.Mapper);
 
         await repository.AddAsync(new TestRecord { Name = "Traced entity" });
@@ -30,7 +36,42 @@ public sealed class TraceRepositoryTests
         Assert.Equal(unitOfWork.CurrentUserId, trace.UserId);
         Assert.Equal("Ada", trace.UserName);
         Assert.Equal(ActionTypes.Add, trace.ActionType);
-        Assert.Contains("Traced entity", trace.Value);
+        using var json = JsonDocument.Parse(trace.Value);
+        Assert.Equal("Traced entity", json.RootElement.GetProperty(nameProperty).GetString());
+    }
+
+    [Theory]
+    [InlineData(false, "TestRecordId", "TestRecord", "Detail")]
+    [InlineData(true, "testRecordId", "testRecord", "detail")]
+    public async Task AddAsync_OmitsEntityReferencesAndKeepsForeignKeys(
+        bool customizeOptions, string foreignKeyProperty, string parentProperty, string detailProperty)
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+        var parent = new TestRecord { Name = "Parent" };
+        context.Records.Add(parent);
+        await context.SaveChangesAsync();
+
+        var unitOfWork = new UnitOfWork(context, database.Mapper)
+        {
+            CurrentUserId = Guid.NewGuid(),
+            CurrentUserName = "Ada"
+        };
+        if (customizeOptions)
+            unitOfWork.Trace.SerializerOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+
+        var repository = new Repository<TestChild, int>(unitOfWork, database.Mapper);
+        var child = new TestChild { TestRecord = parent };
+
+        await repository.AddAsync(child);
+        await unitOfWork.SaveChangesAsync();
+
+        var trace = await context.Traces.SingleAsync();
+        using var json = JsonDocument.Parse(trace.Value);
+        Assert.Equal(parent.Id, json.RootElement.GetProperty(foreignKeyProperty).GetInt32());
+        Assert.False(json.RootElement.TryGetProperty(parentProperty, out _));
+        Assert.False(json.RootElement.TryGetProperty(detailProperty, out _));
+        Assert.Same(parent, child.TestRecord);
     }
 
     [Fact]

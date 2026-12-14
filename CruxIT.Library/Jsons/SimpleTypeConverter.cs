@@ -5,12 +5,22 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using System.Threading.Tasks;
 
 namespace CruxIT.Library.Jsons
 {
     public class SimpleTypeConverter<T> : JsonConverter<T>
     {
+        private readonly Func<Type, bool>? _ignorePropertyType;
+
+        public SimpleTypeConverter() { }
+
+        public SimpleTypeConverter(Func<Type, bool> ignorePropertyType)
+        {
+            _ignorePropertyType = ignorePropertyType;
+        }
+
         private readonly List<Type> SimpleTypes = new List<Type>
     {
         typeof(string), typeof(int), typeof(decimal), typeof(double), typeof(float), typeof(char),
@@ -30,6 +40,27 @@ namespace CruxIT.Library.Jsons
             if (value == null)
             {
                 writer.WriteNullValue();
+                return;
+            }
+
+            if (_ignorePropertyType is not null)
+            {
+                var filteredOptions = new JsonSerializerOptions(options);
+                filteredOptions.Converters.Remove(this);
+                var resolver = filteredOptions.TypeInfoResolver ?? new DefaultJsonTypeInfoResolver();
+                filteredOptions.TypeInfoResolver = resolver.WithAddedModifier(typeInfo =>
+                {
+                    for (var index = typeInfo.Properties.Count - 1; index >= 0; index--)
+                    {
+                        var property = typeInfo.Properties[index];
+                        if (_ignorePropertyType(property.PropertyType))
+                            typeInfo.Properties.RemoveAt(index);
+                        else if (property.Get is not null && !IsSimpleType(property.PropertyType))
+                            property.Get = _ => CxObjectHelper.GetDefault(property.PropertyType);
+                    }
+                });
+
+                JsonSerializer.Serialize(writer, value, filteredOptions);
                 return;
             }
 
